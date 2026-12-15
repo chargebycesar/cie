@@ -181,6 +181,7 @@ te lo dice debajo del desplegable:
 | Garaje | COMUNITARIO | **INDIVIDUAL** |
 | Origen de la línea | Centralización de contadores | **Cuadro general de mando y protección de la vivienda** |
 | Fila *Ubicación* del MTD | la de Configuración | **CPM-Armario Fachada** |
+| Fila *Emplazamiento* del MTD (planta de los contadores) | la de Configuración | **ninguna marcada** |
 
 El contador, el garaje y el origen son una propuesta: si ese caso es distinto,
 los cambias a mano. La plaza y la planta siguen a la vista por si alguna vez

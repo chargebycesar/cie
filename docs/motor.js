@@ -5,9 +5,9 @@
  * Node para las pruebas.
  */
 
-import { t, coma, punto, mayus, sinAcentos, limpiarParaPdf } from "./util.js?v=202612151648";
-import { rellenarPdf } from "./relleno.js?v=202612151648";
-import { generarCie } from "./cie.js?v=202612151648";
+import { t, coma, punto, mayus, sinAcentos, limpiarParaPdf } from "./util.js?v=202612151659";
+import { rellenarPdf } from "./relleno.js?v=202612151659";
+import { generarCie } from "./cie.js?v=202612151659";
 
 export const MESES = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO",
   "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
@@ -1234,15 +1234,28 @@ const DOCUMENTOS = [
    Python no ve el formulario, y un expediente hecho antes de que esto
    existiera no lo trae, de modo que su MTD sale como salió.
 
-   Si lo que trae no es una opción de ese grupo, se ignora. */
+   Si lo que trae no es una opción de ese grupo, se ignora.
+
+   Y si no trae nada, manda la regla de su esquema (`por_esquema.<esquema>.mtd`):
+   un 4a no puede salir con centralización de contadores ni con una planta
+   marcada, venga de donde venga -un borrador, una obra del panel, un
+   expediente antiguo-. En la regla, un grupo con "" quiere decir «ninguna
+   marcada»: la vivienda unifamiliar no tiene planta de contadores. */
 export function conLoDelExpediente(cfg, datos) {
   const grupos = (cfg.opciones_excluyentes || {})["MTD.pdf"] || {};
+  const regla = ((cfg.por_esquema || {})[t((datos || {}).esquema)] || {}).mtd || {};
+  const tiene = (o, k) => Object.prototype.hasOwnProperty.call(o || {}, k);
   let fijos = null;
   for (const [clave, g] of Object.entries(grupos)) {
     const suya = t((datos || {})["mtd_" + clave]);
-    if (!suya || !Object.prototype.hasOwnProperty.call(g.opciones || {}, suya)) continue;
+    let valor;
+    if (suya && tiene(g.opciones, suya)) valor = suya;
+    else if (tiene(regla, clave)
+             && (t(regla[clave]) === "" || tiene(g.opciones, t(regla[clave])))) {
+      valor = t(regla[clave]);
+    } else continue;
     fijos = fijos || { ...(cfg.valores_fijos_mtd || {}) };
-    fijos[clave] = suya;
+    fijos[clave] = valor;
   }
   return fijos ? { ...cfg, valores_fijos_mtd: fijos } : cfg;
 }

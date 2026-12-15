@@ -266,10 +266,14 @@ expediente que se reabre— no se aplica nada: los datos mandan.
 
 **En los motores** (`conLoDelExpediente` / `con_lo_del_expediente`), un dato
 `mtd_<grupo>` del expediente sustituye, solo para él, la opción fijada en
-Configuración. Hoy se usa `mtd_ubicacion`. Viaja en los datos y no se deduce
-del esquema por dos razones: el motor de Python no ve el formulario, y un
-expediente 4a hecho antes de que esto existiera no lo trae, así que su MTD sale
-como salió (principio VI).
+Configuración. Hoy se usa `mtd_ubicacion`. Si el expediente no lo trae —un
+borrador o un expediente de antes—, los motores aplican la
+regla de su esquema (`por_esquema.<esquema>.mtd`): un 4a no puede salir con
+centralización de contadores, venga de donde venga. En la regla, un grupo con
+`""` quiere decir «ninguna marcada»: el 4a lleva `"emplazamiento": ""`, porque
+una vivienda unifamiliar no tiene planta de contadores, y la fila
+*Emplazamiento* sale sin ninguna X. La nota del esquema lo dice en pantalla
+(principio VI: nada cambia sin avisar).
 
 Tres trampas que salieron al hacerlo:
 

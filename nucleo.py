@@ -1960,16 +1960,28 @@ def con_lo_del_expediente(cfg, datos):
     que esto existiera no lo trae, de modo que su MTD sale como salio.
 
     Si lo que trae no es una opcion de ese grupo, se ignora.
+
+    Y si no trae nada, manda la regla de su esquema (`por_esquema.<esquema>.mtd`):
+    un 4a no puede salir con centralizacion de contadores ni con una planta
+    marcada, venga de donde venga. En la regla, un grupo con "" quiere decir
+    «ninguna marcada».
     """
     grupos = (cfg.get("opciones_excluyentes") or {}).get("MTD.pdf") or {}
+    regla = ((cfg.get("por_esquema") or {}).get(t((datos or {}).get("esquema")))
+             or {}).get("mtd") or {}
     fijos = None
     for clave, g in grupos.items():
+        opciones = g.get("opciones") or {}
         suya = t((datos or {}).get("mtd_" + clave))
-        if not suya or suya not in (g.get("opciones") or {}):
+        if suya and suya in opciones:
+            valor = suya
+        elif clave in regla and (t(regla[clave]) == "" or t(regla[clave]) in opciones):
+            valor = t(regla[clave])
+        else:
             continue
         if fijos is None:
             fijos = dict(cfg.get("valores_fijos_mtd") or {})
-        fijos[clave] = suya
+        fijos[clave] = valor
     if fijos is None:
         return cfg
     cfg = dict(cfg)

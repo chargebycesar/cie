@@ -96,7 +96,7 @@
   },
   "por_esquema": {
     "4a": {
-      "nota": "Vivienda unifamiliar: sin plaza ni planta, contador en CPM —también en el MTD—, garaje individual y línea desde el cuadro de la vivienda.",
+      "nota": "Vivienda unifamiliar: sin plaza ni planta, contador en CPM —también en el MTD, y sin planta de contadores—, garaje individual y línea desde el cuadro de la vivienda.",
       "vaciar": [
         "plaza_numero",
         "plaza_planta"
@@ -107,7 +107,8 @@
         "origen_linea": "CUADRO GENERAL DE MANDO Y PROTECCIÓN DE LA VIVIENDA"
       },
       "mtd": {
-        "ubicacion": "CPM-Armario Fachada"
+        "ubicacion": "CPM-Armario Fachada",
+        "emplazamiento": ""
       }
     }
   },
