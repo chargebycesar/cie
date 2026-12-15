@@ -801,6 +801,32 @@ def rellenar_pdf(plantilla, mapa, destino, casillas=None, cfg=None, pistas=None,
 PODER_CORTE_ANADIDA = "6"
 
 
+def protecciones_generales(datos, preset, cfg):
+    """Las protecciones GENERALES de la instalacion.
+
+    Es lo que piden el CIE («Int. General Instalacion») y las casillas sueltas
+    del MTD. Sin cabecera son las del cuadro del punto de recarga. Con cabecera
+    son las del cuadro de la vivienda: su diferencial, y el magnetotermico mas
+    pequeno de los dos, que es con el que se calcula la potencia maxima
+    admisible. Si no casaran, el CIE daria error.
+    """
+    cabecera = proteccion_cabecera(datos, preset, cfg)
+    if not cabecera:
+        return {"iga_a": preset["iga_intensidad"], "iga_texto": preset["iga_texto"],
+                "dif_a": preset["dif_intensidad"], "dif_ma": preset["dif_sensibilidad"]}
+
+    def numero(valor, defecto):
+        try:
+            return float(str(valor).replace(",", "."))
+        except (TypeError, ValueError):
+            return defecto
+    suyo = numero(preset.get("iga_intensidad"), 32.0)
+    iga_a = (cabecera["magneto"] if numero(cabecera["magneto"], suyo) <= suyo
+             else preset["iga_intensidad"])
+    return {"iga_a": iga_a, "iga_texto": f"{cabecera['polos']}X{iga_a}",
+            "dif_a": cabecera["dif_a"], "dif_ma": cabecera["dif_ma"]}
+
+
 def mapa_mtd(datos, cfg, preset, calc):
     """Memoria Tecnica de Diseno (6 paginas). Nombres Texto### del master."""
     e = cfg["empresa"]
@@ -991,6 +1017,13 @@ def mapa_mtd(datos, cfg, preset, calc):
         m[f"Texto{dif_p}"] = cabecera["polos"]
         m[f"Texto{dif_a}"] = cabecera["dif_a"]
         m[f"Texto{dif_ma}"] = cabecera["dif_ma"]
+        # y en las casillas sueltas, las generales son las de la vivienda
+        g = protecciones_generales(datos, preset, cfg)
+        m["Texto38"] = g["iga_texto"]
+        m["Texto39"] = g["dif_a"]
+        m["Texto40"] = g["dif_ma"]
+        m["Texto806"] = g["iga_a"]
+        m["Texto807"] = g["dif_a"]
 
     # --- pagina 6: descripcion de los trabajos ---
     for i, linea in enumerate(lineas_descripcion(datos, preset, calc, cfg), start=1590):
@@ -1502,7 +1535,7 @@ def celdas_cie(datos, cfg, preset, calc):
         "I24": f["punto_conexion"],
         "M24": f["tipo_acometida"],
         "T24": f["cgp_esquema"],
-        "J25": preset["iga_intensidad"],
+        "J25": protecciones_generales(datos, preset, cfg)["iga_a"],
         "P25": f["prot_sobretensiones"],
         "U25": f["int_diferencial"],
         "F26": distribuidora,

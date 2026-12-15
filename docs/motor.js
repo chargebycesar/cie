@@ -5,9 +5,9 @@
  * Node para las pruebas.
  */
 
-import { t, coma, punto, mayus, sinAcentos, limpiarParaPdf } from "./util.js?v=202612151147";
-import { rellenarPdf } from "./relleno.js?v=202612151147";
-import { generarCie } from "./cie.js?v=202612151147";
+import { t, coma, punto, mayus, sinAcentos, limpiarParaPdf } from "./util.js?v=202612151648";
+import { rellenarPdf } from "./relleno.js?v=202612151648";
+import { generarCie } from "./cie.js?v=202612151648";
 
 export const MESES = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO",
   "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
@@ -420,6 +420,30 @@ const FILAS_DISPOSITIVOS = [
   [110, 111, 258, 339, 340, 341, 342, 343, 344, 345, 346],
 ];
 
+/* Las protecciones GENERALES de la instalación, que es lo que piden el CIE
+   («Int. General Instalación») y las casillas sueltas del MTD.
+
+   Sin cabecera son las del cuadro del punto de recarga. Con cabecera, las
+   generales son las del cuadro de la vivienda, que es de donde cuelga todo:
+   su diferencial, y el magnetotérmico más pequeño de los dos, que es con el
+   que se calcula la potencia máxima admisible. Si no casaran, el CIE daría
+   error: 7,36 kW no son de un interruptor de 40 A. */
+export function proteccionesGenerales(datos, tec, cfg) {
+  const cabecera = proteccionCabecera(datos, tec, cfg);
+  if (!cabecera) {
+    return { igaA: tec.iga_intensidad, igaTexto: tec.iga_texto,
+             difA: tec.dif_intensidad, difMa: tec.dif_sensibilidad };
+  }
+  const numero = (v, x) => {
+    const n = parseFloat(String(v ?? "").replace(",", "."));
+    return Number.isFinite(n) ? n : x;
+  };
+  const suyo = numero(tec.iga_intensidad, 32);
+  const igaA = numero(cabecera.magneto, suyo) <= suyo ? cabecera.magneto : tec.iga_intensidad;
+  return { igaA, igaTexto: `${cabecera.polos}X${igaA}`,
+           difA: cabecera.difA, difMa: cabecera.difMa };
+}
+
 export function mapaMtd(datos, cfg, tec, calc) {
   const e = cfg.empresa || {};
   const f = cfg.valores_fijos_mtd || {};
@@ -592,6 +616,13 @@ export function mapaMtd(datos, cfg, tec, calc) {
     m["Texto" + difP] = cabecera.polos;
     m["Texto" + difA] = cabecera.difA;
     m["Texto" + difMa] = cabecera.difMa;
+    // y en las casillas sueltas, las generales son las de la vivienda
+    const g = proteccionesGenerales(datos, tec, cfg);
+    m.Texto38 = g.igaTexto;
+    m.Texto39 = g.difA;
+    m.Texto40 = g.difMa;
+    m.Texto806 = g.igaA;
+    m.Texto807 = g.difA;
   }
 
   lineasDescripcion(datos, tec, calc, cfg).forEach((linea, i) => {
@@ -890,7 +921,7 @@ export function celdasCie(datos, cfg, tec, calc) {
     M22: punto(calc.tension, 0), T22: tec.seccion,
     D23: f.pot_original, T23: f.esquema_distribucion,
     I24: f.punto_conexion, M24: f.tipo_acometida, T24: f.cgp_esquema,
-    J25: tec.iga_intensidad, P25: f.prot_sobretensiones, U25: f.int_diferencial,
+    J25: proteccionesGenerales(datos, tec, cfg).igaA, P25: f.prot_sobretensiones, U25: f.int_diferencial,
     F26: distribuidora, A28: info,
     B30: e.nif, H30: e.razon_social, G31: e.categoria, R31: e.num_registro,
     E32: e.instalador_nombre, S32: e.instalador_nif,

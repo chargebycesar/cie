@@ -449,6 +449,12 @@ Las protecciones del punto de recarga no cambian (general y diferencial de
 - **Potencia máxima admisible** (MTD, anexo y CIE): se calcula con el
   magnetotérmico **más pequeño** de los dos. Con 32 A delante de 40 A son
   7,36 kW, no 9,2.
+- **Protecciones generales**: el «Int. General Instalación» del CIE y las
+  casillas sueltas del MTD (módulo de medida y fila del punto de recarga en
+  «Otras instalaciones») llevan las del cuadro de la vivienda —ese mismo
+  magnetotérmico y su diferencial—, para que casen con la potencia: 7,36 kW con
+  un interruptor de 40 A da error en el CIE. Los 40 A del subcuadro siguen en
+  su fila de la tabla, en la memoria y en el unifilar (`proteccionesGenerales`).
 
 Todo lo de siempre está en `proteccion_cabecera` de la configuración. Los
 campos del formulario son `cab_tipo` (`""` o `"si"`), `cab_mag_a`, `cab_dif_a`,
