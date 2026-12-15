@@ -1970,6 +1970,7 @@ def con_lo_del_expediente(cfg, datos):
     regla = ((cfg.get("por_esquema") or {}).get(t((datos or {}).get("esquema")))
              or {}).get("mtd") or {}
     fijos = None
+    decididos = set()          # los huecos de las filas que ya estan decididas
     for clave, g in grupos.items():
         opciones = g.get("opciones") or {}
         suya = t((datos or {}).get("mtd_" + clave))
@@ -1982,10 +1983,19 @@ def con_lo_del_expediente(cfg, datos):
         if fijos is None:
             fijos = dict(cfg.get("valores_fijos_mtd") or {})
         fijos[clave] = valor
+        decididos.update(opciones.values())
     if fijos is None:
         return cfg
     cfg = dict(cfg)
     cfg["valores_fijos_mtd"] = fijos
+    # Una X puesta a mano sobre la hoja, en Configuracion, va encima de todo lo
+    # demas. Pero en estas filas no puede: un 4a saldria con la centralizacion
+    # marcada para los garajes comunitarios. Lo que decide el expediente manda.
+    extras = dict(cfg.get("extras") or {})
+    suyos = extras.get("MTD.pdf")
+    if suyos and any(c in decididos for c in suyos):
+        extras["MTD.pdf"] = {c: v for c, v in suyos.items() if c not in decididos}
+    cfg["extras"] = extras
     return cfg
 
 

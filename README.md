@@ -275,6 +275,13 @@ una vivienda unifamiliar no tiene planta de contadores, y la fila
 *Emplazamiento* sale sin ninguna X. La nota del esquema lo dice en pantalla
 (principio VI: nada cambia sin avisar).
 
+En esas filas la regla manda también sobre los **extras**: una X puesta a mano
+sobre la hoja del MTD, en Configuración («Centralización Panel», «1º Sótano»),
+iba encima de todo y un 4a salía con ella, también al recuperar un expediente
+del historial, que trae guardados los extras de cuando se hizo. Ahora
+`conLoDelExpediente` aparta de los extras los huecos de las filas que decide el
+expediente. En los demás esquemas esas X siguen saliendo.
+
 Tres trampas que salieron al hacerlo:
 
 - **La planta volvía sola.** Un valor técnico que llega vacío recupera su

@@ -5,9 +5,9 @@
  * Node para las pruebas.
  */
 
-import { t, coma, punto, mayus, sinAcentos, limpiarParaPdf } from "./util.js?v=202612151659";
-import { rellenarPdf } from "./relleno.js?v=202612151659";
-import { generarCie } from "./cie.js?v=202612151659";
+import { t, coma, punto, mayus, sinAcentos, limpiarParaPdf } from "./util.js?v=202612151706";
+import { rellenarPdf } from "./relleno.js?v=202612151706";
+import { generarCie } from "./cie.js?v=202612151706";
 
 export const MESES = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO",
   "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
@@ -1246,6 +1246,7 @@ export function conLoDelExpediente(cfg, datos) {
   const regla = ((cfg.por_esquema || {})[t((datos || {}).esquema)] || {}).mtd || {};
   const tiene = (o, k) => Object.prototype.hasOwnProperty.call(o || {}, k);
   let fijos = null;
+  const decididos = new Set();      // los huecos de las filas que ya están decididas
   for (const [clave, g] of Object.entries(grupos)) {
     const suya = t((datos || {})["mtd_" + clave]);
     let valor;
@@ -1256,8 +1257,20 @@ export function conLoDelExpediente(cfg, datos) {
     } else continue;
     fijos = fijos || { ...(cfg.valores_fijos_mtd || {}) };
     fijos[clave] = valor;
+    Object.values(g.opciones || {}).forEach(campo => decididos.add(campo));
   }
-  return fijos ? { ...cfg, valores_fijos_mtd: fijos } : cfg;
+  if (!fijos) return cfg;
+  // Una X puesta a mano sobre la hoja, en Configuración, va encima de todo lo
+  // demás. Pero en estas filas no puede: si alguien marcó «Centralización
+  // Panel» y «1º Sótano» para sus garajes comunitarios, un 4a salía con ellas
+  // aunque la regla dijera CPM. Lo que decide el expediente manda sobre eso.
+  const extras = { ...(cfg.extras || {}) };
+  const suyos = extras["MTD.pdf"];
+  if (suyos && Object.keys(suyos).some(c => decididos.has(c))) {
+    extras["MTD.pdf"] = Object.fromEntries(
+      Object.entries(suyos).filter(([c]) => !decididos.has(c)));
+  }
+  return { ...cfg, valores_fijos_mtd: fijos, extras };
 }
 
 export async function generarExpediente(datos, cfg, cargarPlantilla, lib, opciones) {
