@@ -141,6 +141,19 @@ persona física: a veces firma otro por él.
 
 ---
 
+## Si el cargador va en un subcuadro
+
+Solo con los esquemas **4a y 4b**. En **Conductor y protecciones**, la fila
+*Protección de cabecera (subcuadro)*: elige «Magnetotérmico y diferencial» y
+salen puestos 2×32 A y 2×32 A de 300 mA, tipo A, no selectivo. Cambia lo que
+no coincida: el tipo (AC, A, F, B) y si es selectivo se eligen de una lista.
+
+Es lo que queda en el cuadro general de la vivienda; las protecciones del
+cargador siguen igual. El unifilar marca cada cuadro con un recuadro azul, el
+MTD lo lleva en la primera fila de la tabla de la página 3, y la potencia
+máxima admisible se calcula con el magnetotérmico más pequeño (con 32 A,
+7,36 kW). Empieza siempre en «Ninguna»: se elige en cada expediente.
+
 ## Si el cuadro lleva algo más
 
 En **Conductor y protecciones**, la fila *Protección añadida en el cuadro*:

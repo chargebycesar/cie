@@ -58,7 +58,7 @@ GitHub la primera vez. Eso lo hace el usuario; yo no manejo sus claves.
 ## Antes de dar nada por bueno
 
 ```bash
-npm run comprobar   # 18 casos límite, ninguno debe romper
+npm run comprobar   # 25 casos límite, ninguno debe romper
 npm run comparar    # los dos motores tienen que dar lo mismo, campo por campo
 python herramientas/rastrear.py   # que las plantillas no lleven datos de nadie
 ```

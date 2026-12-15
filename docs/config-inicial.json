@@ -79,6 +79,18 @@
       "dif_intensidad": "25"
     }
   },
+  "proteccion_cabecera": {
+    "esquemas": ["4a", "4b"],
+    "rotulo": "CUADRO GENERAL DE MANDO Y PROTECCIÓN DE LA VIVIENDA",
+    "rotulo_subcuadro": "SUBCUADRO DEL PUNTO DE RECARGA",
+    "magneto_a": "32",
+    "dif_a": "32",
+    "dif_ma": "300",
+    "dif_clase": "A",
+    "dif_clases": ["AC", "A", "F", "B"],
+    "dif_selectivo": "no",
+    "poder_corte": "6"
+  },
   "por_esquema": {
     "4a": {
       "nota": "Vivienda unifamiliar: sin plaza ni planta, contador en CPM —también en el MTD—, garaje individual y línea desde el cuadro de la vivienda.",

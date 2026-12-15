@@ -67,6 +67,14 @@ const casos = {
     ubicacion_contador: 'Individual (CPM)',
     origen_linea: 'CUADRO GENERAL DE MANDO Y PROTECCIÓN DE LA VIVIENDA',
     mtd_ubicacion: 'CPM-Armario Fachada' },
+  // Subcuadro: en el cuadro general de la vivienda queda una protección de
+  // cabecera, delante de las del punto de recarga
+  '4a con protección de cabecera': { ...base, esquema: '4a', cab_tipo: 'si' },
+  '4a con cabecera y DPN con schuko': { ...base, esquema: '4a', cab_tipo: 'si',
+    cab_dif_clase: 'AC', cab_dif_selectivo: 'si',
+    extra_tipo: 'dpn_schuko', extra_a: '16' },
+  // un resto de cabecera en un esquema que no la admite no debe salir
+  'esquema 2 con cabecera sobrante': { ...base, esquema: '2', cab_tipo: 'si' },
   'config sin empresa': { ...base, __sinEmpresa: true },
 };
 

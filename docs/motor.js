@@ -5,9 +5,9 @@
  * Node para las pruebas.
  */
 
-import { t, coma, punto, mayus, sinAcentos, limpiarParaPdf } from "./util.js?v=202611261235";
-import { rellenarPdf } from "./relleno.js?v=202611261235";
-import { generarCie } from "./cie.js?v=202611261235";
+import { t, coma, punto, mayus, sinAcentos, limpiarParaPdf } from "./util.js?v=202612150937";
+import { rellenarPdf } from "./relleno.js?v=202612150937";
+import { generarCie } from "./cie.js?v=202612150937";
 
 export const MESES = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO",
   "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
@@ -226,7 +226,12 @@ export function calcular(datos, tec, cfg) {
       + "sale 0 y los campos de longitud quedan vacíos.");
   }
 
-  const iProteccion = num(tec.iga_intensidad, 32);
+  // Con protección de cabecera la línea cuelga de dos magnetotérmicos, el del
+  // cuadro general de la vivienda y el del subcuadro, y manda el más pequeño:
+  // con 32 A delante de 40 A lo admisible son 7,36 kW, no 9,2.
+  let iProteccion = num(tec.iga_intensidad, 32);
+  const cabecera = proteccionCabecera(datos, tec, cfg);
+  if (cabecera) iProteccion = Math.min(iProteccion, num(cabecera.magneto, iProteccion));
   const potMaxAdm = (trifasico ? Math.sqrt(3) * v * iProteccion : v * iProteccion) / 1000;
 
   return {
@@ -302,6 +307,54 @@ export function textoProteccion(p) {
   return `${p.texto} ${p.rotulo} A ${donde}`;
 }
 
+/* Lo que hay en el cuadro general de la vivienda DELANTE del subcuadro de
+   recarga: un magnetotérmico y un diferencial.
+
+   Pasa en el esquema 4, cuando en el cuadro de la vivienda no hay hueco para
+   las protecciones del cargador: se montan en un subcuadro y en el cuadro
+   general queda solo lo que protege la línea hasta él. Es del expediente, no
+   un valor de siempre, y solo existe en los esquemas que diga la
+   configuración: con cualquier otro no sale aunque el dato venga escrito, que
+   es lo que impide que un resto se cuele en un documento. */
+export function proteccionCabecera(datos, tec, cfg) {
+  const suya = (cfg || {}).proteccion_cabecera;
+  if (!suya || !t(datos.cab_tipo)) return null;
+  if (!(suya.esquemas || []).includes(t(datos.esquema))) return null;
+  const polos = tec.fases || "2";
+  const selectivo = (t(datos.cab_dif_selectivo) || t(suya.dif_selectivo))
+    .toLowerCase() === "si";
+  return {
+    polos,
+    magneto: t(datos.cab_mag_a) || t(suya.magneto_a),
+    difA: t(datos.cab_dif_a) || t(suya.dif_a),
+    difMa: t(datos.cab_dif_ma) || t(suya.dif_ma),
+    clase: (t(datos.cab_dif_clase) || t(suya.dif_clase)).toUpperCase(),
+    selectivo,
+    poderCorte: t(suya.poder_corte) || "6",
+    rotulo: (t(suya.rotulo) || "CUADRO GENERAL DE MANDO Y PROTECCIÓN DE LA VIVIENDA").toUpperCase(),
+    rotuloSubcuadro: (t(suya.rotulo_subcuadro) || "SUBCUADRO DEL PUNTO DE RECARGA").toUpperCase(),
+  };
+}
+
+/* Cómo se cuenta en la memoria del MTD: el cuadro y, debajo, sus dos aparatos. */
+export function lineasCabecera(c) {
+  if (!c) return [];
+  return [
+    ...partir(c.rotulo + ":", ANCHO_MEMORIA),
+    `MAGNETOTÉRMICO: ${c.polos}*${c.magneto}A`,
+    `DIF: ${c.polos}*${c.difA}A/${c.difMa}mA; CLASE ${c.clase}`
+      + (c.selectivo ? " SELECTIVO" : ""),
+  ];
+}
+
+/* Y en el certificado, en un renglón. */
+export function textoCabecera(c) {
+  if (!c) return "";
+  return `EN CUADRO GENERAL DE LA VIVIENDA: MAGNETOTÉRMICO ${c.polos}x${c.magneto} A `
+    + `Y DIFERENCIAL ${c.polos}x${c.difA} A ${c.difMa} mA TIPO ${c.clase}`
+    + (c.selectivo ? " SELECTIVO" : "");
+}
+
 export function lineasDescripcion(datos, tec, calc, cfg) {
   const plaza = t(datos.plaza_numero);
   const planta = t(datos.plaza_planta);
@@ -323,6 +376,8 @@ export function lineasDescripcion(datos, tec, calc, cfg) {
   let lineas = partir(cabecera.toUpperCase(), ANCHO_MEMORIA);
   lineas = lineas.concat([
     `CONDUCTORES: ${tec.cable_texto}`,
+    // lo que hay en el cuadro de la vivienda, delante del subcuadro
+    ...lineasCabecera(proteccionCabecera(datos, tec, cfg || {})),
     "CUADRO DE PUNTO DE RECARGA:",
     `IGA: ${tec.iga_fases}*${tec.iga_intensidad}A; 2P CURVA C`,
     `DIF: ${tec.dif_fases}*${tec.dif_intensidad}A/${tec.dif_sensibilidad}mA; `
@@ -351,6 +406,19 @@ export function lineasDescripcion(datos, tec, calc, cfg) {
    de carril son de 6 kA, que es lo normal en una vivienda; el impreso pide el
    dato y no hay donde elegirlo, así que va puesto. */
 const PODER_CORTE_ANADIDA = "6";
+
+/* Las cuatro filas de «Datos técnicos dispositivos generales mando y
+   protección» (página 3 del MTD), cada una con sus once huecos de izquierda a
+   derecha: tipo, fases, sección, las dos casillas del ICP, y polos, intensidad
+   y poder de corte del general, y polos, intensidad y sensibilidad del
+   diferencial. Las dos últimas filas traen los nombres salteados: así vienen
+   en el impreso. */
+const FILAS_DISPOSITIVOS = [
+  [313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323],
+  [324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334],
+  [335, 336, 337, 338, 67, 68, 69, 82, 83, 84, 109],
+  [110, 111, 258, 339, 340, 341, 342, 343, 344, 345, 346],
+];
 
 export function mapaMtd(datos, cfg, tec, calc) {
   const e = cfg.empresa || {};
@@ -502,6 +570,28 @@ export function mapaMtd(datos, cfg, tec, calc) {
     m.Texto329 = anadida.polos;
     m.Texto330 = anadida.intensidad;
     m.Texto331 = PODER_CORTE_ANADIDA;
+  }
+
+  // Con protección de cabecera, la tabla sigue el orden de la instalación:
+  // primero lo del cuadro general de la vivienda y luego lo del subcuadro.
+  // Lo que había baja una fila -el punto de recarga a la segunda, lo añadido
+  // a la tercera- y la primera es la cabecera.
+  const cabecera = proteccionCabecera(datos, tec, cfg);
+  if (cabecera) {
+    const F = FILAS_DISPOSITIVOS;
+    for (let fila = 2; fila >= 1; fila--) {
+      F[fila].forEach((n, col) => { m["Texto" + n] = m["Texto" + F[fila - 1][col]] ?? ""; });
+    }
+    const [, fases, seccion, , , magP, magA, kA, difP, difA, difMa] = F[0];
+    F[0].forEach(n => { m["Texto" + n] = ""; });
+    m["Texto" + fases] = cabecera.polos;
+    m["Texto" + seccion] = tec.seccion;
+    m["Texto" + magP] = cabecera.polos;
+    m["Texto" + magA] = cabecera.magneto;
+    m["Texto" + kA] = cabecera.poderCorte;
+    m["Texto" + difP] = cabecera.polos;
+    m["Texto" + difA] = cabecera.difA;
+    m["Texto" + difMa] = cabecera.difMa;
   }
 
   lineasDescripcion(datos, tec, calc, cfg).forEach((linea, i) => {
@@ -772,6 +862,8 @@ export function celdasCie(datos, cfg, tec, calc) {
     `Nº DE PUNTOS DE CONEXIÓN: ${t(datos.num_puntos) || "1"}, `
       + `ESQUEMA ${t(datos.esquema) || "2"}.`,
     `${(t(tec.descripcion_punto) || "CONECTOR TIPO 2 MENNEKES").toUpperCase()}`,
+    // lo que hay en el cuadro de la vivienda, delante del subcuadro
+    textoCabecera(proteccionCabecera(datos, tec, cfg)),
     // lo que lleve el cuadro ademas del general y el diferencial
     ...proteccionesExtra(tec, cfg).map(textoProteccion),
   ].filter(Boolean).flatMap(l => partir(l, ANCHO_INFO)).join("\n");
@@ -886,6 +978,17 @@ const UNI = {
   ramaX: 465,
   baseX: 505,
   grosor: 0.9,
+  // La protección de cabecera: sube desde el arranque de la línea
+  cabX: 135.3,              // donde arranca la línea de la derivación
+  cabLineaY: 158.2,         // a qué altura
+  cabArribaY: 72,           // hasta dónde sube el tramo nuevo
+  cabMagY: 78,              // el magnetotérmico
+  cabDifY: 106,             // el diferencial
+  calcoDif: { x0: 399.5, y0: 217, x1: 434, y1: 249.8 },   // el diferencial entero
+  cabCaja: { x0: 76, y0: 68, x1: 160, y1: 148 },          // recuadro del cuadro general
+  subCaja: { x0: 366, y0: 166, x1: 452, y1: 268 },        // recuadro del subcuadro
+  subCajaRamaX1: 516,       // hasta donde llega si hay base schuko en derivación
+  azul: [0.1, 0.3, 0.7],
 };
 
 /* El dibujo del impreso va con el cero arriba; pdf-lib lo cuenta desde abajo. */
@@ -961,6 +1064,89 @@ export async function dibujarProtecciones(doc, pagina, plantilla, protecciones, 
     puestos++;
   }
   return puestos;
+}
+
+/* La protección de cabecera, delante de todo, y un recuadro por cuadro.
+
+   Del arranque de la línea sube un tramo, y sobre él van los dos aparatos del
+   cuadro general de la vivienda, calcados del propio esquema: el interruptor
+   hace de magnetotérmico y el diferencial es el diferencial. Con dos cuadros
+   en el papel hay que decir cuál es cuál, así que cada uno lleva su recuadro
+   de trazos y su nombre: el de la vivienda y el subcuadro del punto de
+   recarga, que abarca también lo que se haya añadido a su línea.
+
+   Sin cabecera no se dibuja nada: el esquema sale como siempre. */
+export async function dibujarCabecera(doc, pagina, plantilla, cabecera, protecciones, lib) {
+  if (!cabecera) return false;
+  const { PDFDocument, rgb, StandardFonts } = lib;
+  const fuente = await PDFDocument.load(plantilla, { updateMetadata: false });
+  const helv = await doc.embedFont(StandardFonts.Helvetica);
+  const negro = rgb(0, 0, 0);
+  const azul = rgb(...UNI.azul);
+  const desvio = UNI.busX;      // la vertical dentro del papel de origen
+
+  pagina.drawLine({
+    start: { x: UNI.cabX, y: arriba(UNI.cabArribaY) },
+    end: { x: UNI.cabX, y: arriba(UNI.cabLineaY) },
+    thickness: UNI.grosor, color: negro,
+  });
+
+  const calcar = async (c, y) => {
+    const recorte = await doc.embedPage(fuente.getPage(0), {
+      left: c.x0, right: c.x1, bottom: arriba(c.y1), top: arriba(c.y0),
+    });
+    pagina.drawPage(recorte, {
+      x: UNI.cabX - (desvio - c.x0), y: arriba(y + (c.y1 - c.y0)),
+      width: c.x1 - c.x0, height: c.y1 - c.y0,
+    });
+  };
+  await calcar(UNI.calco, UNI.cabMagY);
+  await calcar(UNI.calcoDif, UNI.cabDifY);
+
+  // los rótulos, a la izquierda y acabando donde acaban los del otro cuadro
+  const hasta = UNI.cabX - (UNI.busX - UNI.rotuloX1);
+  const rotular = (texto, y) => {
+    const w = helv.widthOfTextAtSize(texto, 8);
+    pagina.drawText(texto, { x: hasta - w, y: arriba(y), size: 8, font: helv, color: negro });
+  };
+  rotular(`${cabecera.polos}X${cabecera.magneto}`, UNI.cabMagY + 12);
+  rotular(`${cabecera.polos}X${cabecera.difA}`, UNI.cabDifY + 12);
+  rotular(`${cabecera.difMa} MA`, UNI.cabDifY + 24);
+  rotular(cabecera.clase + (cabecera.selectivo ? " S" : ""), UNI.cabDifY + 36);
+
+  const recuadro = c => pagina.drawRectangle({
+    x: c.x0, y: arriba(c.y1), width: c.x1 - c.x0, height: c.y1 - c.y0,
+    borderColor: azul, borderWidth: 0.7, borderDashArray: [3, 2], color: undefined,
+  });
+
+  // el cuadro general de la vivienda, con su nombre a la derecha
+  recuadro(UNI.cabCaja);
+  partir(cabecera.rotulo, 26).forEach((linea, i) => {
+    pagina.drawText(linea, { x: UNI.cabCaja.x1 + 5, y: arriba(UNI.cabCaja.y0 + 14 + 9 * i),
+                             size: 7, font: helv, color: azul });
+  });
+
+  // el subcuadro, que crece con lo que se haya añadido a su línea
+  const sub = { ...UNI.subCaja, ...cajaConLoAnadido(protecciones) };
+  recuadro(sub);
+  partir(cabecera.rotuloSubcuadro, 10).forEach((linea, i) => {
+    const w = helv.widthOfTextAtSize(linea, 7);
+    pagina.drawText(linea, { x: sub.x0 - 5 - w, y: arriba(sub.y0 + 40 + 9 * i),
+                             size: 7, font: helv, color: azul });
+  });
+  return true;
+}
+
+/* Hasta dónde tiene que llegar el recuadro del subcuadro para abarcar lo que
+   se haya añadido: hacia abajo, un aparato más por cada uno; hacia la derecha,
+   la base de enchufe si la hay. */
+function cajaConLoAnadido(protecciones) {
+  const puestas = (protecciones || []).slice(0, 2);
+  if (!puestas.length) return {};
+  const alto = UNI.calco.y1 - UNI.calco.y0;
+  const caja = { y1: UNI.primero + (puestas.length - 1) * UNI.paso + alto + 8 };
+  if (puestas.some(p => p.donde === "derivacion")) caja.x1 = UNI.subCajaRamaX1;
+  return caja;
 }
 
 /* ══════════════ generar el expediente ══════════════ */
@@ -1081,9 +1267,13 @@ export async function generarExpediente(datos, cfg, cargarPlantilla, lib, opcion
         plantilla, partes.mapa, partes.casillas, cfg, partes.pistas, lib,
         { quitarBotones: doc.quitarBotones, aplanar: doc.aplanar && aplanarMtd,
           // el unifilar lleva encima lo que se haya añadido al cuadro
-          despues: doc.tipo !== "unifilar" ? null : async (pdf, pagina) =>
-            dibujarProtecciones(pdf, pagina, plantilla,
-                                proteccionesExtra(tec, cfg), lib) });
+          despues: doc.tipo !== "unifilar" ? null : async (pdf, pagina) => {
+            const anadidas = proteccionesExtra(tec, cfg);
+            await dibujarProtecciones(pdf, pagina, plantilla, anadidas, lib);
+            // y, si lo hay, el cuadro de la vivienda delante del subcuadro
+            await dibujarCabecera(pdf, pagina, plantilla,
+                                  proteccionCabecera(datos, tec, cfg), anadidas, lib);
+          } });
       documentos.push({ nombre: doc.nombre, ok: true, bytes: r.bytes,
                         campos: r.escritos, faltan: r.noEncontrados });
     } catch (err) {

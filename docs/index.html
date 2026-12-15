@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Boletines IRVE · Comunidad de Madrid</title>
-<link rel="stylesheet" href="estilos.css?v=202611261235">
+<link rel="stylesheet" href="estilos.css?v=202612150937">
 </head>
 <body>
 
@@ -259,6 +259,35 @@
         unifilar y declarado en la memoria del MTD y en el CIE.
       </p>
 
+      <div id="bloque-cabecera" hidden>
+        <div class="rejilla">
+          <label class="c6">Protección de cabecera (subcuadro)
+            <select name="cab_tipo">
+              <option value="">Ninguna</option>
+              <option value="si">Magnetotérmico y diferencial</option>
+            </select></label>
+        </div>
+        <div class="rejilla" id="cab-valores" hidden>
+          <label class="c3">Magnetotérmico (A) <input name="cab_mag_a" placeholder="32"></label>
+          <label class="c3">Diferencial (A) <input name="cab_dif_a" placeholder="32"></label>
+          <label class="c3">Sensibilidad (mA) <input name="cab_dif_ma" placeholder="300"></label>
+          <label class="c3">Tipo
+            <select name="cab_dif_clase"></select></label>
+          <label class="c3">¿Selectivo?
+            <select name="cab_dif_selectivo">
+              <option value="no">No</option>
+              <option value="si">Sí</option>
+            </select></label>
+        </div>
+        <p class="ayuda">
+          Solo con subcuadro: lo que queda en el <strong>cuadro general de mando
+          y protección de la vivienda</strong>, delante del subcuadro del punto
+          de recarga. Las protecciones del cargador no cambian. Sale dibujado en
+          el esquema unifilar, con un recuadro por cuadro, y declarado en el
+          MTD y en el CIE.
+        </p>
+      </div>
+
       <div class="calculo" id="calculo">
         <div><span class="k">Intensidad de cálculo</span><span class="v" id="calc-i">—</span></div>
         <div><span class="k">Pot. máx. admisible</span><span class="v" id="calc-adm">—</span></div>
@@ -401,6 +430,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script type="module" src="app.js?v=202611261235"></script>
+<script type="module" src="app.js?v=202612150937"></script>
 </body>
 </html>

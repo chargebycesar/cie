@@ -460,6 +460,15 @@ def calcular(datos, preset, cfg):
         i_proteccion = float(str(preset.get("iga_intensidad", "32")).replace(",", "."))
     except ValueError:
         i_proteccion = 32.0
+    # Con proteccion de cabecera la linea cuelga de dos magnetotermicos, el del
+    # cuadro general de la vivienda y el del subcuadro, y manda el mas pequeno.
+    cabecera = proteccion_cabecera(datos, preset, cfg)
+    if cabecera:
+        try:
+            i_proteccion = min(i_proteccion,
+                               float(str(cabecera["magneto"]).replace(",", ".")))
+        except ValueError:
+            pass
     if trifasico:
         pot_max_adm = 1.7320508075688772 * v * i_proteccion / 1000.0
     else:
@@ -962,6 +971,27 @@ def mapa_mtd(datos, cfg, preset, calc):
         m["Texto330"] = anadidas[0]["intensidad"]
         m["Texto331"] = PODER_CORTE_ANADIDA
 
+    # Con proteccion de cabecera, la tabla sigue el orden de la instalacion:
+    # primero lo del cuadro general de la vivienda y luego lo del subcuadro.
+    # Lo que habia baja una fila y la primera es la cabecera.
+    cabecera = proteccion_cabecera(datos, preset, cfg)
+    if cabecera:
+        F = FILAS_DISPOSITIVOS
+        for fila in (2, 1):
+            for col, n in enumerate(F[fila]):
+                m[f"Texto{n}"] = m.get(f"Texto{F[fila - 1][col]}", "") or ""
+        _, fases, seccion, _, _, mag_p, mag_a, ka, dif_p, dif_a, dif_ma = F[0]
+        for n in F[0]:
+            m[f"Texto{n}"] = ""
+        m[f"Texto{fases}"] = cabecera["polos"]
+        m[f"Texto{seccion}"] = preset["seccion"]
+        m[f"Texto{mag_p}"] = cabecera["polos"]
+        m[f"Texto{mag_a}"] = cabecera["magneto"]
+        m[f"Texto{ka}"] = cabecera["poder_corte"]
+        m[f"Texto{dif_p}"] = cabecera["polos"]
+        m[f"Texto{dif_a}"] = cabecera["dif_a"]
+        m[f"Texto{dif_ma}"] = cabecera["dif_ma"]
+
     # --- pagina 6: descripcion de los trabajos ---
     for i, linea in enumerate(lineas_descripcion(datos, preset, calc, cfg), start=1590):
         m[f"Texto{i}"] = linea
@@ -986,6 +1016,16 @@ def mapa_mtd(datos, cfg, preset, calc):
 RENGLONES_MEMORIA = 23
 ANCHO_MEMORIA = 74
 ANCHO_INFO = 90  # renglón de la «Información adicional» del CIE
+
+# Las cuatro filas de "Datos tecnicos dispositivos generales mando y
+# proteccion" (pagina 3 del MTD), cada una con sus once huecos de izquierda a
+# derecha. Las dos ultimas traen los nombres salteados: asi vienen en el impreso.
+FILAS_DISPOSITIVOS = [
+    [313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323],
+    [324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334],
+    [335, 336, 337, 338, 67, 68, 69, 82, 83, 84, 109],
+    [110, 111, 258, 339, 340, 341, 342, 343, 344, 345, 346],
+]
 
 
 def protecciones_extra(preset, cfg):
@@ -1026,6 +1066,58 @@ def texto_proteccion(p):
     return f"{p['texto']} {p['rotulo']} A {donde}"
 
 
+def proteccion_cabecera(datos, preset, cfg):
+    """Lo que hay en el cuadro general de la vivienda DELANTE del subcuadro.
+
+    Pasa en el esquema 4, cuando en el cuadro de la vivienda no hay hueco para
+    las protecciones del cargador: se montan en un subcuadro y en el cuadro
+    general queda un magnetotermico y un diferencial. Es del expediente, y solo
+    existe en los esquemas que diga la configuracion: con cualquier otro no
+    sale aunque el dato venga escrito.
+    """
+    suya = (cfg or {}).get("proteccion_cabecera")
+    if not suya or not t(datos.get("cab_tipo")):
+        return None
+    if t(datos.get("esquema")) not in (suya.get("esquemas") or []):
+        return None
+    selectivo = (t(datos.get("cab_dif_selectivo"))
+                 or t(suya.get("dif_selectivo"))).lower() == "si"
+    return {
+        "polos": preset.get("fases") or "2",
+        "magneto": t(datos.get("cab_mag_a")) or t(suya.get("magneto_a")),
+        "dif_a": t(datos.get("cab_dif_a")) or t(suya.get("dif_a")),
+        "dif_ma": t(datos.get("cab_dif_ma")) or t(suya.get("dif_ma")),
+        "clase": (t(datos.get("cab_dif_clase")) or t(suya.get("dif_clase"))).upper(),
+        "selectivo": selectivo,
+        "poder_corte": t(suya.get("poder_corte")) or "6",
+        "rotulo": (t(suya.get("rotulo"))
+                   or "CUADRO GENERAL DE MANDO Y PROTECCIÓN DE LA VIVIENDA").upper(),
+        "rotulo_subcuadro": (t(suya.get("rotulo_subcuadro"))
+                             or "SUBCUADRO DEL PUNTO DE RECARGA").upper(),
+    }
+
+
+def lineas_cabecera(c):
+    """Como se cuenta en la memoria del MTD: el cuadro y sus dos aparatos."""
+    if not c:
+        return []
+    return (textwrap.wrap(c["rotulo"] + ":", width=ANCHO_MEMORIA) + [
+        f"MAGNETOTÉRMICO: {c['polos']}*{c['magneto']}A",
+        f"DIF: {c['polos']}*{c['dif_a']}A/{c['dif_ma']}mA; CLASE {c['clase']}"
+        + (" SELECTIVO" if c["selectivo"] else ""),
+    ])
+
+
+def texto_cabecera(c):
+    """Y en el certificado, en un renglon."""
+    if not c:
+        return ""
+    return (f"EN CUADRO GENERAL DE LA VIVIENDA: MAGNETOTÉRMICO "
+            f"{c['polos']}x{c['magneto']} A Y DIFERENCIAL {c['polos']}x{c['dif_a']} A "
+            f"{c['dif_ma']} mA TIPO {c['clase']}"
+            + (" SELECTIVO" if c["selectivo"] else ""))
+
+
 def lineas_descripcion(datos, preset, calc, cfg=None):
     """Memoria descriptiva de la ultima pagina del MTD, un renglon por linea."""
     plaza = t(datos.get("plaza_numero"))
@@ -1050,6 +1142,8 @@ def lineas_descripcion(datos, preset, calc, cfg=None):
     lineas = textwrap.wrap(cabecera.upper(), width=ANCHO_MEMORIA) or [cabecera]
     lineas += [
         f"CONDUCTORES: {preset['cable_texto']}",
+        # lo que hay en el cuadro de la vivienda, delante del subcuadro
+        *lineas_cabecera(proteccion_cabecera(datos, preset, cfg)),
         "CUADRO DE PUNTO DE RECARGA:",
         f"IGA: {preset['iga_fases']}*{preset['iga_intensidad']}A; 2P CURVA C",
         f"DIF: {preset['dif_fases']}*{preset['dif_intensidad']}A/"
@@ -1347,6 +1441,8 @@ def celdas_cie(datos, cfg, preset, calc):
         # el punto de recarga en su renglón, y cada renglón partido a
         # ANCHO_INFO: un cargador de nombre largo se salía del papel
         f"{(t(preset.get('descripcion_punto')) or 'CONECTOR TIPO 2 MENNEKES').upper()}",
+        # lo que hay en el cuadro de la vivienda, delante del subcuadro
+        texto_cabecera(proteccion_cabecera(datos, preset, cfg)),
         # lo que lleve el cuadro ademas del general y el diferencial
         *[texto_proteccion(p) for p in protecciones_extra(preset, cfg)],
     ] if x for x in (textwrap.wrap(x, width=ANCHO_INFO) or [x]))
@@ -1634,6 +1730,17 @@ UNI_ROTULO_X1 = 398.9          # los rotulos acaban aqui, como "2X40" y "30 MA"
 UNI_RAMA_X = 465.0             # la vertical de la derivacion
 UNI_BASE_X = 505.0             # el centro de la base de enchufe
 UNI_GROSOR = 0.9
+# La proteccion de cabecera: sube desde el arranque de la linea
+UNI_CAB_X = 135.3              # donde arranca la linea de la derivacion
+UNI_CAB_LINEA_Y = 158.2        # a que altura
+UNI_CAB_ARRIBA_Y = 72.0        # hasta donde sube el tramo nuevo
+UNI_CAB_MAG_Y = 78.0           # el magnetotermico
+UNI_CAB_DIF_Y = 106.0          # el diferencial
+UNI_CALCO_DIF = (399.5, 217.0, 434.0, 249.8)   # el diferencial entero
+UNI_CAB_CAJA = (76.0, 68.0, 160.0, 148.0)      # recuadro del cuadro general
+UNI_SUB_CAJA = (366.0, 166.0, 452.0, 268.0)    # recuadro del subcuadro
+UNI_SUB_CAJA_RAMA_X1 = 516.0   # hasta donde llega si hay base schuko
+UNI_AZUL = (0.1, 0.3, 0.7)
 
 
 def _uni_schuko(pagina, desde_x, y):
@@ -1711,6 +1818,72 @@ def dibujar_protecciones(destino, protecciones):
     doc.close()
     calco.close()
     return puestos
+
+
+def dibujar_cabecera(destino, cabecera, protecciones):
+    """La proteccion de cabecera, delante de todo, y un recuadro por cuadro.
+
+    Del arranque de la linea sube un tramo, y sobre el van los dos aparatos del
+    cuadro general de la vivienda, calcados del propio esquema. Con dos cuadros
+    en el papel hay que decir cual es cual: cada uno lleva su recuadro de trazos
+    y su nombre. Sin cabecera no se dibuja nada.
+    """
+    if not cabecera:
+        return False
+    doc = pymupdf.open(destino)
+    calco = pymupdf.open(destino)
+    pagina = doc[0]
+    negro = (0, 0, 0)
+
+    pagina.draw_line((UNI_CAB_X, UNI_CAB_ARRIBA_Y), (UNI_CAB_X, UNI_CAB_LINEA_Y),
+                     color=negro, width=UNI_GROSOR)
+
+    def calcar(recorte, y):
+        r = pymupdf.Rect(recorte)
+        x = UNI_CAB_X - (UNI_BUS_X - r.x0)
+        pagina.show_pdf_page(pymupdf.Rect(x, y, x + r.width, y + r.height),
+                             calco, 0, clip=r)
+    calcar(UNI_CALCO, UNI_CAB_MAG_Y)
+    calcar(UNI_CALCO_DIF, UNI_CAB_DIF_Y)
+
+    hasta = UNI_CAB_X - (UNI_BUS_X - UNI_ROTULO_X1)
+
+    def rotular(texto, y):
+        ancho = pymupdf.get_text_length(texto, fontname="helv", fontsize=8)
+        pagina.insert_text((hasta - ancho, y), texto,
+                           fontname="helv", fontsize=8, color=negro)
+    rotular(f"{cabecera['polos']}X{cabecera['magneto']}", UNI_CAB_MAG_Y + 12)
+    rotular(f"{cabecera['polos']}X{cabecera['dif_a']}", UNI_CAB_DIF_Y + 12)
+    rotular(f"{cabecera['dif_ma']} MA", UNI_CAB_DIF_Y + 24)
+    rotular(cabecera["clase"] + (" S" if cabecera["selectivo"] else ""),
+            UNI_CAB_DIF_Y + 36)
+
+    def recuadro(c):
+        pagina.draw_rect(pymupdf.Rect(c), color=UNI_AZUL, width=0.7, dashes="[3 2] 0")
+
+    recuadro(UNI_CAB_CAJA)
+    for i, linea in enumerate(textwrap.wrap(cabecera["rotulo"], width=26)):
+        pagina.insert_text((UNI_CAB_CAJA[2] + 5, UNI_CAB_CAJA[1] + 14 + 9 * i), linea,
+                           fontname="helv", fontsize=7, color=UNI_AZUL)
+
+    # el subcuadro, que crece con lo que se haya anadido a su linea
+    x0, y0, x1, y1 = UNI_SUB_CAJA
+    puestas = (protecciones or [])[:2]
+    if puestas:
+        alto = UNI_CALCO[3] - UNI_CALCO[1]
+        y1 = UNI_PRIMERO + (len(puestas) - 1) * UNI_PASO + alto + 8
+        if any(p.get("donde") == "derivacion" for p in puestas):
+            x1 = UNI_SUB_CAJA_RAMA_X1
+    recuadro((x0, y0, x1, y1))
+    for i, linea in enumerate(textwrap.wrap(cabecera["rotulo_subcuadro"], width=10)):
+        ancho = pymupdf.get_text_length(linea, fontname="helv", fontsize=7)
+        pagina.insert_text((x0 - 5 - ancho, y0 + 40 + 9 * i), linea,
+                           fontname="helv", fontsize=7, color=UNI_AZUL)
+
+    doc.saveIncr()
+    doc.close()
+    calco.close()
+    return True
 
 
 def con_lo_del_expediente(cfg, datos):
@@ -1850,6 +2023,9 @@ def generar(datos, aplanar_mtd=True):
                                             aplanar and aplanar_mtd)
             if tipo == "unifilar":
                 dibujar_protecciones(destino, protecciones_extra(preset, cfg))
+                # y, si lo hay, el cuadro de la vivienda delante del subcuadro
+                dibujar_cabecera(destino, proteccion_cabecera(datos, preset, cfg),
+                                 protecciones_extra(preset, cfg))
             resultado["documentos"].append(
                 {"nombre": nombre_salida, "ok": True, "campos": escritos})
             if faltan:
