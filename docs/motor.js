@@ -5,9 +5,9 @@
  * Node para las pruebas.
  */
 
-import { t, coma, punto, mayus, sinAcentos, limpiarParaPdf } from "./util.js?v=202612150937";
-import { rellenarPdf } from "./relleno.js?v=202612150937";
-import { generarCie } from "./cie.js?v=202612150937";
+import { t, coma, punto, mayus, sinAcentos, limpiarParaPdf } from "./util.js?v=202612151147";
+import { rellenarPdf } from "./relleno.js?v=202612151147";
+import { generarCie } from "./cie.js?v=202612151147";
 
 export const MESES = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO",
   "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
@@ -989,6 +989,7 @@ const UNI = {
   subCaja: { x0: 366, y0: 166, x1: 452, y1: 268 },        // recuadro del subcuadro
   subCajaRamaX1: 516,       // hasta donde llega si hay base schuko en derivación
   azul: [0.1, 0.3, 0.7],
+  origenBajo: 11,           // el nombre del origen, bajo el arranque de la línea
 };
 
 /* El dibujo del impreso va con el cero arriba; pdf-lib lo cuenta desde abajo. */
@@ -1137,6 +1138,28 @@ export async function dibujarCabecera(doc, pagina, plantilla, cabecera, protecci
   return true;
 }
 
+/* De dónde sale la línea. En los esquemas con contador en la centralización
+   del edificio (1, 2 y 3) el arranque lleva su nombre; en los 4 la línea sale
+   de un cuadro, que es lo que dibuja la protección de cabecera, y no se pone.
+   Qué esquemas y qué texto, lo dice `rotulo_origen` en la configuración. */
+export function rotuloOrigen(datos, cfg) {
+  const suyo = (cfg || {}).rotulo_origen;
+  if (!suyo || !(suyo.esquemas || []).includes(t(datos.esquema))) return "";
+  return t(suyo.texto).toUpperCase();
+}
+
+export async function dibujarOrigen(doc, pagina, texto, lib) {
+  if (!texto) return false;
+  const { rgb, StandardFonts } = lib;
+  const helv = await doc.embedFont(StandardFonts.Helvetica);
+  // en renglones cortos: más allá está la marca del cable, que cruza la línea
+  partir(texto, 17).forEach((linea, i) => {
+    pagina.drawText(linea, { x: UNI.cabX, y: arriba(UNI.cabLineaY + UNI.origenBajo + 9 * i),
+                             size: 7, font: helv, color: rgb(...UNI.azul) });
+  });
+  return true;
+}
+
 /* Hasta dónde tiene que llegar el recuadro del subcuadro para abarcar lo que
    se haya añadido: hacia abajo, un aparato más por cada uno; hacia la derecha,
    la base de enchufe si la hay. */
@@ -1273,6 +1296,8 @@ export async function generarExpediente(datos, cfg, cargarPlantilla, lib, opcion
             // y, si lo hay, el cuadro de la vivienda delante del subcuadro
             await dibujarCabecera(pdf, pagina, plantilla,
                                   proteccionCabecera(datos, tec, cfg), anadidas, lib);
+            // o, si la línea sale de la centralización, su nombre
+            await dibujarOrigen(pdf, pagina, rotuloOrigen(datos, cfg), lib);
           } });
       documentos.push({ nombre: doc.nombre, ok: true, bytes: r.bytes,
                         campos: r.escritos, faltan: r.noEncontrados });

@@ -1741,6 +1741,7 @@ UNI_CAB_CAJA = (76.0, 68.0, 160.0, 148.0)      # recuadro del cuadro general
 UNI_SUB_CAJA = (366.0, 166.0, 452.0, 268.0)    # recuadro del subcuadro
 UNI_SUB_CAJA_RAMA_X1 = 516.0   # hasta donde llega si hay base schuko
 UNI_AZUL = (0.1, 0.3, 0.7)
+UNI_ORIGEN_BAJO = 11.0         # el nombre del origen, bajo el arranque de la linea
 
 
 def _uni_schuko(pagina, desde_x, y):
@@ -1886,6 +1887,32 @@ def dibujar_cabecera(destino, cabecera, protecciones):
     return True
 
 
+def rotulo_origen(datos, cfg):
+    """De donde sale la linea.
+
+    En los esquemas con contador en la centralizacion del edificio (1, 2 y 3)
+    el arranque lleva su nombre; en los 4 la linea sale de un cuadro y no se
+    pone. Que esquemas y que texto, lo dice `rotulo_origen` en la configuracion.
+    """
+    suyo = (cfg or {}).get("rotulo_origen")
+    if not suyo or t(datos.get("esquema")) not in (suyo.get("esquemas") or []):
+        return ""
+    return t(suyo.get("texto")).upper()
+
+
+def dibujar_origen(destino, texto):
+    if not texto:
+        return False
+    doc = pymupdf.open(destino)
+    # en renglones cortos: mas alla esta la marca del cable, que cruza la linea
+    for i, linea in enumerate(textwrap.wrap(texto, width=17)):
+        doc[0].insert_text((UNI_CAB_X, UNI_CAB_LINEA_Y + UNI_ORIGEN_BAJO + 9 * i),
+                           linea, fontname="helv", fontsize=7, color=UNI_AZUL)
+    doc.saveIncr()
+    doc.close()
+    return True
+
+
 def con_lo_del_expediente(cfg, datos):
     """Lo que ESTE expediente marca distinto de lo fijado en Configuracion.
 
@@ -2026,6 +2053,8 @@ def generar(datos, aplanar_mtd=True):
                 # y, si lo hay, el cuadro de la vivienda delante del subcuadro
                 dibujar_cabecera(destino, proteccion_cabecera(datos, preset, cfg),
                                  protecciones_extra(preset, cfg))
+                # o, si la linea sale de la centralizacion, su nombre
+                dibujar_origen(destino, rotulo_origen(datos, cfg))
             resultado["documentos"].append(
                 {"nombre": nombre_salida, "ok": True, "campos": escritos})
             if faltan:

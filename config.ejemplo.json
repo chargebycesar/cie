@@ -90,6 +90,10 @@
     "dif_selectivo": "no",
     "poder_corte": "6"
   },
+  "rotulo_origen": {
+    "esquemas": ["1a", "1b", "1c", "2", "3a", "3b"],
+    "texto": "CENTRALIZACIÓN DE CONTADORES"
+  },
   "por_esquema": {
     "4a": {
       "nota": "Vivienda unifamiliar: sin plaza ni planta, contador en CPM —también en el MTD—, garaje individual y línea desde el cuadro de la vivienda.",

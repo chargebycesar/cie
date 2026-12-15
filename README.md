@@ -455,6 +455,11 @@ campos del formulario son `cab_tipo` (`""` o `"si"`), `cab_mag_a`, `cab_dif_a`,
 `cab_dif_ma`, `cab_dif_clase` y `cab_dif_selectivo` (`"si"`/`"no"`). Con un
 esquema que no la admite no sale aunque el dato venga escrito.
 
+En los demás esquemas (1, 2 y 3) la línea no sale de un cuadro sino de los
+contadores del edificio, y el unifilar lo dice: bajo el arranque de la línea
+pone «CENTRALIZACIÓN DE CONTADORES». Qué esquemas lo llevan y con qué texto está
+en `rotulo_origen` de la configuración; en los 4 no se pone.
+
 Sale **dibujado en el esquema unifilar**, escrito en la memoria descriptiva del
 MTD y en la información adicional del CIE, y declarado en la tabla *Datos
 técnicos dispositivos generales mando y protección* de la página 3 del MTD: la
