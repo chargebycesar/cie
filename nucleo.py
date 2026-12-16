@@ -1478,12 +1478,12 @@ def celdas_cie(datos, cfg, preset, calc):
         # el punto de recarga en su renglón, y cada renglón partido a
         # ANCHO_INFO: un cargador de nombre largo se salía del papel
         f"{(t(preset.get('descripcion_punto')) or 'CONECTOR TIPO 2 MENNEKES').upper()}",
-        # el certificado es solo del punto de recarga: lo demas ya estaba
-        t(cfg.get("cie_info_resto")).upper(),
         # lo que hay en el cuadro de la vivienda, delante del subcuadro
         texto_cabecera(proteccion_cabecera(datos, preset, cfg)),
         # lo que lleve el cuadro ademas del general y el diferencial
         *[texto_proteccion(p) for p in protecciones_extra(preset, cfg)],
+        # y, para acabar: el certificado es solo de esto, lo demas ya estaba
+        t(cfg.get("cie_info_resto")).upper(),
     ] if x]
 
     def partidos(lista):

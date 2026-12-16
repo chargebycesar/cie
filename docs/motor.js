@@ -5,9 +5,9 @@
  * Node para las pruebas.
  */
 
-import { t, coma, punto, mayus, sinAcentos, limpiarParaPdf } from "./util.js?v=202612151706";
-import { rellenarPdf } from "./relleno.js?v=202612151706";
-import { generarCie } from "./cie.js?v=202612151706";
+import { t, coma, punto, mayus, sinAcentos, limpiarParaPdf } from "./util.js?v=202612162256";
+import { rellenarPdf } from "./relleno.js?v=202612162256";
+import { generarCie } from "./cie.js?v=202612162256";
 
 export const MESES = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO",
   "JULIO", "AGOSTO", "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"];
@@ -898,12 +898,12 @@ export function celdasCie(datos, cfg, tec, calc) {
     `Nº DE PUNTOS DE CONEXIÓN: ${t(datos.num_puntos) || "1"}, `
       + `ESQUEMA ${t(datos.esquema) || "2"}.`,
     `${(t(tec.descripcion_punto) || "CONECTOR TIPO 2 MENNEKES").toUpperCase()}`,
-    // el certificado es solo del punto de recarga: lo demás ya estaba
-    t(cfg.cie_info_resto).toUpperCase(),
     // lo que hay en el cuadro de la vivienda, delante del subcuadro
     textoCabecera(proteccionCabecera(datos, tec, cfg)),
     // lo que lleve el cuadro ademas del general y el diferencial
     ...proteccionesExtra(tec, cfg).map(textoProteccion),
+    // y, para acabar: el certificado es solo de esto, lo demás ya estaba
+    t(cfg.cie_info_resto).toUpperCase(),
   ].filter(Boolean);
   let lineasInfo = renglones.flatMap(l => partir(l, ANCHO_INFO));
   if (lineasInfo.length > RENGLONES_INFO) {
