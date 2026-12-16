@@ -162,7 +162,18 @@ def _escribir(page, sitio, texto, color=(0, 0, 0)):
     # la celda: de lo contrario saldria cada uno de un tamano.
     tam = min((_tamano_que_cabe(l, sitio, fuente, sitio.get("tam") or 7.41)
                for l in lineas), default=sitio.get("tam") or 7.41)
-    alto_linea = tam * 1.25
+    # Y a lo alto: una celda de varios renglones que dice cuanto sitio tiene
+    # (`alto`: lo que puede haber del primer renglon al ultimo, que en la
+    # «Informacion adicional» son cuatro renglones de los de siempre) aprieta
+    # los renglones y encoge la letra hasta que el bloque quepa, en vez de
+    # montarse sobre la fila de arriba y la de abajo.
+    alto = sitio.get("alto") or 0
+    saltos = len(lineas) - 1
+    entre = 1.25
+    if alto > 0 and saltos * tam * entre > alto + 0.01:
+        entre = 1.15
+        tam = min(tam, max(TAM_MINIMO_CIE, int(alto / (saltos * entre) * 100) / 100))
+    alto_linea = tam * entre
     # Con varias lineas el bloque se reparte arriba y abajo de la linea medida
     inicio = sitio["linea_base"] - alto_linea * (len(lineas) - 1) / 2
 

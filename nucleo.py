@@ -1049,6 +1049,10 @@ def mapa_mtd(datos, cfg, preset, calc):
 RENGLONES_MEMORIA = 23
 ANCHO_MEMORIA = 74
 ANCHO_INFO = 90  # renglón de la «Información adicional» del CIE
+# De alto caben cuatro renglones. Si salen mas, los dos primeros se juntan en
+# uno cuando caben; lo que aun sobre lo resuelve el dibujo encogiendo la letra.
+RENGLONES_INFO = 4
+ANCHO_INFO_JUNTO = 100  # de margen a margen
 
 # Las cuatro filas de "Datos tecnicos dispositivos generales mando y
 # proteccion" (pagina 3 del MTD), cada una con sus once huecos de izquierda a
@@ -1465,7 +1469,7 @@ def celdas_cie(datos, cfg, preset, calc):
     distribuidora = (t(datos.get("distribuidora"))
                      or distribuidora_por_cups(datos.get("cups"), cfg))
 
-    info = "\n".join(x for x in [
+    renglones = [x for x in [
         f"IRVE DE USO {t(datos.get('uso_irve', 'PRIVADO')).upper()} EN GARAJE "
         f"{t(datos.get('tipo_garaje', 'COMUNITARIO')).upper()} "
         f"{t(datos.get('ubicacion_fisica', 'INTERIOR')).upper()}",
@@ -1474,11 +1478,22 @@ def celdas_cie(datos, cfg, preset, calc):
         # el punto de recarga en su renglón, y cada renglón partido a
         # ANCHO_INFO: un cargador de nombre largo se salía del papel
         f"{(t(preset.get('descripcion_punto')) or 'CONECTOR TIPO 2 MENNEKES').upper()}",
+        # el certificado es solo del punto de recarga: lo demas ya estaba
+        t(cfg.get("cie_info_resto")).upper(),
         # lo que hay en el cuadro de la vivienda, delante del subcuadro
         texto_cabecera(proteccion_cabecera(datos, preset, cfg)),
         # lo que lleve el cuadro ademas del general y el diferencial
         *[texto_proteccion(p) for p in protecciones_extra(preset, cfg)],
-    ] if x for x in (textwrap.wrap(x, width=ANCHO_INFO) or [x]))
+    ] if x]
+
+    def partidos(lista):
+        return [l for x in lista for l in (textwrap.wrap(x, width=ANCHO_INFO) or [x])]
+    lineas_info = partidos(renglones)
+    if len(lineas_info) > RENGLONES_INFO:
+        junto = f"{renglones[0]}. {renglones[1]}"
+        if len(junto) <= ANCHO_INFO_JUNTO:
+            lineas_info = [junto, *partidos(renglones[2:])]
+    info = "\n".join(lineas_info)
 
     return {
         # --- titular ---

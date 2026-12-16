@@ -103,7 +103,22 @@ function escribir(page, sitio, texto, fuentes, altoPagina, lib) {
   const tam = lineas.reduce(
     (t, l) => Math.min(t, tamanoQueCabe(l, sitio, fuente, sitio.tam || 7.41)),
     sitio.tam || 7.41);
-  const altoLinea = tam * 1.25;
+  // Y a lo alto: una celda de varios renglones que dice cuánto sitio tiene
+  // (`alto`: lo que puede haber del primer renglón al último, que en la
+  // «Información adicional» son cuatro renglones de los de siempre) aprieta
+  // los renglones y encoge la letra hasta que el bloque quepa, en vez de
+  // montarse sobre la fila de arriba y la de abajo.
+  let tam2 = tam, entre = 1.25;
+  const saltos = lineas.length - 1;
+  if (sitio.alto > 0 && saltos * tam2 * entre > sitio.alto + 0.01) {
+    entre = 1.15;
+    tam2 = Math.min(tam2, Math.max(TAM_MINIMO_CIE,
+                                   Math.floor(sitio.alto / (saltos * entre) * 100) / 100));
+  }
+  return escribirLineas(page, sitio, lineas, fuente, tam2, tam2 * entre, altoPagina, lib);
+}
+
+function escribirLineas(page, sitio, lineas, fuente, tam, altoLinea, altoPagina, lib) {
   // Con varias líneas el bloque se reparte arriba y abajo de la línea medida
   const inicio = sitio.linea_base - altoLinea * (lineas.length - 1) / 2;
 

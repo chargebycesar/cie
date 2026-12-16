@@ -91,6 +91,7 @@
     "dif_selectivo": "no",
     "poder_corte": "6"
   },
+  "cie_info_resto": "RESTO DE INSTALACIÓN EXISTENTE",
   "rotulo_origen": {
     "esquemas": ["1a", "1b", "1c", "2", "3a", "3b"],
     "texto": "CENTRALIZACIÓN DE CONTADORES"

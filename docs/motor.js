@@ -250,6 +250,11 @@ const ANCHO_MEMORIA = 74;
 /* Renglón de la «Información adicional» del CIE (celda A28, centrada, negrita
    de 7,41 puntos): caben unos 100 caracteres de margen a margen. */
 const ANCHO_INFO = 90;
+/* Y de alto caben cuatro renglones con esa letra. Si salen más, los dos
+   primeros se juntan en uno cuando caben; lo que aún sobre lo resuelve el
+   dibujo encogiendo la letra (`alto` de la celda en cie_mapa.json). */
+const RENGLONES_INFO = 4;
+const ANCHO_INFO_JUNTO = 100;     // de margen a margen
 
 function partir(texto, ancho) {
   const palabras = String(texto).split(/\s+/).filter(Boolean);
@@ -886,18 +891,28 @@ export function celdasCie(datos, cfg, tec, calc) {
   // («PUNTO DE RECARGA VE TIPO 2 V2C TRYDAN MONOFÁSICO CON PROTECCIONES M5 +
   // BOTÓN TESLA») el segundo renglón se salía del papel por los dos lados,
   // porque esta celda no tiene nada impreso a la derecha que la limite.
-  const info = [
+  const renglones = [
     `IRVE DE USO ${(t(datos.uso_irve) || "PRIVADO").toUpperCase()} EN GARAJE `
       + `${(t(datos.tipo_garaje) || "COMUNITARIO").toUpperCase()} `
       + `${(t(datos.ubicacion_fisica) || "INTERIOR").toUpperCase()}`,
     `Nº DE PUNTOS DE CONEXIÓN: ${t(datos.num_puntos) || "1"}, `
       + `ESQUEMA ${t(datos.esquema) || "2"}.`,
     `${(t(tec.descripcion_punto) || "CONECTOR TIPO 2 MENNEKES").toUpperCase()}`,
+    // el certificado es solo del punto de recarga: lo demás ya estaba
+    t(cfg.cie_info_resto).toUpperCase(),
     // lo que hay en el cuadro de la vivienda, delante del subcuadro
     textoCabecera(proteccionCabecera(datos, tec, cfg)),
     // lo que lleve el cuadro ademas del general y el diferencial
     ...proteccionesExtra(tec, cfg).map(textoProteccion),
-  ].filter(Boolean).flatMap(l => partir(l, ANCHO_INFO)).join("\n");
+  ].filter(Boolean);
+  let lineasInfo = renglones.flatMap(l => partir(l, ANCHO_INFO));
+  if (lineasInfo.length > RENGLONES_INFO) {
+    const junto = `${renglones[0]}. ${renglones[1]}`;
+    if (junto.length <= ANCHO_INFO_JUNTO) {
+      lineasInfo = [junto, ...renglones.slice(2).flatMap(l => partir(l, ANCHO_INFO))];
+    }
+  }
+  const info = lineasInfo.join("\n");
 
   return {
     B7: t(datos.titular_nif), H7: t(datos.titular_apellido1), P7: t(datos.titular_apellido2),
